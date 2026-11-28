@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Haroun Education · Portfolio Hub</title>
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/pm.css">
+  <link rel="stylesheet" href="css/finance.css">
+</head>
+<body>
+  <div class="page page-wide">
+    <header class="topbar pm-topbar">
+      <div class="pm-heading">
+        <a class="back-link" href="finance.html">&larr; Finance</a>
+        <h1 id="edu-heading">Haroun Education</h1>
+      </div>
+    </header>
+
+    <div class="edu-layout">
+      <main class="edu-main" id="edu-main" aria-label="Current module"></main>
+      <aside class="edu-side" id="edu-side" aria-label="Modules"></aside>
+    </div>
+  </div>
+
+  <!-- Add / edit a module (opened from the sidebar) -->
+  <dialog class="modal modal-wide edu-dialog" id="module-dialog" aria-labelledby="module-dialog-title">
+    <form id="module-form" method="dialog" novalidate>
+      <h2 id="module-dialog-title">Current module</h2>
+      <p class="field-hint" id="md-state"></p>
+
+      <label class="field">
+        <span>Course or module title</span>
+        <input name="title" required maxlength="100" autocomplete="off">
+      </label>
+      <div class="field-row field-row-2">
+        <label class="field">
+          <span>Provider or platform</span>
+          <input name="provider" maxlength="60" autocomplete="off" placeholder="e.g. Coursera">
+        </label>
+        <label class="field">
+          <span>Course link</span>
+          <input name="url" type="url" maxlength="300" placeholder="https://">
+        </label>
+      </div>
+      <label class="field">
+        <span>Why I’m doing this</span>
+        <textarea name="why" rows="3" maxlength="400" placeholder="A sentence or two to keep you going, e.g. “To understand valuation well enough to pick my own stocks.”"></textarea>
+      </label>
+      <label class="field field-narrow">
+        <span>Study hours per week</span>
+        <input name="hoursPerWeek" type="number" min="0" max="80" step="0.5" placeholder="e.g. 5">
+      </label>
+
+      <fieldset class="field">
+        <legend>Chapters</legend>
+        <ol class="ch-editor" id="ch-editor"></ol>
+        <div class="ch-editor-actions">
+          <button class="btn btn-small" type="button" id="ch-add">+ Add chapter</button>
+          <details class="ch-paste">
+            <summary>Paste a list of chapters</summary>
+            <textarea class="text-input" id="ch-paste-text" rows="4"
+              placeholder="One chapter per line. Add minutes after a bar, e.g.&#10;Introduction to valuation | 45&#10;Discounted cash flow | 90"></textarea>
+            <button class="btn btn-small" type="button" id="ch-paste-add">Add these chapters</button>
+          </details>
+        </div>
+      </fieldset>
+
+      <p class="field-hint" id="md-hint" aria-live="polite"></p>
+
+      <div class="modal-actions">
+        <button class="btn btn-danger" id="md-delete" type="button" hidden>Delete</button>
+        <button class="btn" id="md-up" type="button" hidden>Move up</button>
+        <button class="btn" id="md-start" type="button" hidden>Start now</button>
+        <button class="btn" id="md-reopen" type="button" hidden>Move back to Up next</button>
+        <span class="spacer"></span>
+        <button class="btn" id="md-cancel" type="button">Cancel</button>
+        <button class="btn btn-primary" id="md-save" type="submit">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="js/store.js"></script>
+  <script src="js/finance-config.js"></script>
+  <script src="js/projects-config.js"></script>
+  <script src="js/pm-data.js"></script>
+  <script src="js/education.js"></script>
+</body>
+</html>

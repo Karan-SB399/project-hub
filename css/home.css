@@ -1,0 +1,117 @@
+/* ---------- Home page: views, WIP banner, all-portfolio Kanban and Gantt ---------- */
+.home-topbar { flex-wrap: wrap; margin-bottom: 28px; }
+.home-topbar ~ main .intro { margin-bottom: 20px; }
+.pf-dot { display: inline-block; flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--pf); }
+.chip .pf-dot { margin-right: 2px; }
+.chip-wip .flag-icon { width: 14px; height: 14px; color: var(--wip); }
+.chip-wip[aria-pressed="true"] .flag-icon { color: inherit; }
+.hb-filters { justify-content: space-between; }
+
+/* WIP banner */
+.wip {
+  margin-bottom: 28px; padding: 18px 22px 20px;
+  background: var(--surface); border: 1px solid var(--border); border-top: 4px solid var(--wip);
+  border-radius: var(--radius); box-shadow: var(--shadow);
+}
+.wip-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; margin-bottom: 14px; }
+.wip-head h2 { display: flex; align-items: center; gap: 8px; font-size: 18px; letter-spacing: -.01em; }
+.wip-head h2 .flag-icon { width: 18px; height: 18px; color: var(--wip); }
+.wip-head h2:focus { outline: none; }
+.wip-head h2:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; border-radius: 4px; }
+.wip-count { font-size: 13px; color: var(--text-2); }
+.wip-body { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(260px, 1fr); gap: 20px; align-items: start; }
+
+.wip-next { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; counter-reset: wip; }
+.wip-item {
+  counter-increment: wip;
+  display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: 12px;
+  padding: 10px 14px; background: var(--bg);
+  border: 1px solid var(--border); border-left: 4px solid var(--pf); border-radius: 12px;
+}
+.wip-item::before { content: counter(wip); min-width: 1ch; font-size: 13px; font-weight: 700; color: var(--text-2); }
+.wip-item.is-overdue {
+  border-top-color: color-mix(in srgb, var(--danger) 40%, var(--border));
+  border-right-color: color-mix(in srgb, var(--danger) 40%, var(--border));
+  border-bottom-color: color-mix(in srgb, var(--danger) 40%, var(--border));
+}
+.wip-item-main { display: grid; gap: 2px; min-width: 0; }
+.wip-item-title { font-weight: 600; overflow-wrap: anywhere; }
+.wip-item-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; font-size: 13px; color: var(--text-2); }
+.wip-item-meta > span { display: inline-flex; align-items: center; gap: 5px; }
+.wip-item-meta a { color: var(--text); font-weight: 550; text-decoration: none; }
+.wip-item-meta a:hover { text-decoration: underline; }
+.wip-item-due { display: grid; justify-items: end; gap: 1px; font-size: 13px; text-align: right; white-space: nowrap; }
+.wip-empty { display: grid; gap: 6px; padding: 14px 16px; border: 1.5px dashed var(--border); border-radius: 12px; }
+.wip-empty .flag-icon { vertical-align: -2px; color: var(--wip); }
+
+.wip-flags { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.wip-flag {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px;
+  min-height: 48px; padding: 6px 6px 6px 12px; border-radius: 10px;
+  background: color-mix(in srgb, var(--pf) 8%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--pf) 30%, var(--border));
+}
+.wip-flag.is-free { grid-template-columns: auto 1fr; background: transparent; border: 1.5px dashed var(--border); font-size: 13px; }
+.wip-flag-n { display: inline-flex; align-items: center; gap: 3px; font-size: 13px; font-weight: 700; color: var(--wip); }
+.wip-flag-n .flag-icon { width: 15px; height: 15px; }
+.wip-flag.is-free .wip-flag-n { color: var(--text-2); }
+.wip-flag-main { display: grid; min-width: 0; font-size: 14px; }
+.wip-flag-main a { overflow: hidden; color: var(--text); font-weight: 600; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+.wip-flag-main a:hover { text-decoration: underline; }
+.wip-flag-main .muted { font-size: 12.5px; }
+.wip-remove { width: 30px; height: 30px; }
+.icon-btn.wip-remove svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.wip-remove:hover { color: var(--danger); }
+.wip-history { margin-top: 12px; font-size: 13px; }
+.wip-history summary { cursor: pointer; font-weight: 600; color: var(--text-2); }
+.wip-history ul { display: grid; gap: 10px; max-height: 240px; overflow: auto; margin: 10px 0 0; padding: 0 4px 0 0; list-style: none; }
+.wip-history q { display: block; margin-top: 2px; font-style: italic; }
+
+/* All-portfolio Kanban cards: colour-coded by portfolio */
+.hcard { --accent: var(--pf); border-left-color: var(--pf); }
+.hcard.is-wip { box-shadow: var(--shadow), inset 0 0 0 1.5px color-mix(in srgb, var(--wip) 60%, transparent); }
+.hcard-pf { display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-size: 12px; font-weight: 600; color: var(--text-2); }
+.hcard-link { color: inherit; text-decoration: none; }
+.hcard-link:hover { text-decoration: underline; }
+
+/* All-portfolio Gantt: one bar per project, with its actions drawn inside it */
+.hgantt { --label-w: 340px; }
+.hg-project { --st: var(--pf); }
+.hg-project .g-label { gap: 7px; box-shadow: inset 3px 0 var(--pf); }
+.hg-project.is-wip .g-label,
+.hg-project.is-wip .g-track { background-color: color-mix(in srgb, var(--wip) 6%, var(--surface)); }
+.hg-portfolio .g-label { box-shadow: inset 3px 0 var(--pf); }
+.hg-portfolio .g-program-name { color: inherit; text-decoration: none; }
+.hg-portfolio .g-program-name:hover { text-decoration: underline; }
+.hg-pf-span { background: repeating-linear-gradient(90deg, var(--pf) 0 6px, transparent 6px 10px); opacity: .7; }
+.hg-status { flex: none; display: inline-flex; }
+.hg-status i { width: 8px; height: 8px; border-radius: 50%; background: var(--st-backlog); }
+.hg-status[data-status="in-progress"] i { background: var(--st-in-progress); }
+.hg-status[data-status="deployment"] i,
+.hg-status[data-status="delivery"] i { background: var(--st-deployment); }
+.hg-status[data-status="complete"] i { background: var(--st-complete); }
+.hg-bar {
+  position: absolute; top: 50%; z-index: 1; transform: translateY(-50%);
+  display: block; height: 18px; min-width: 4px; overflow: hidden;
+  background: color-mix(in srgb, var(--pf) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--pf) 55%, transparent); border-radius: 5px;
+}
+.hg-bar:hover { background: color-mix(in srgb, var(--pf) 26%, transparent); }
+.hg-seg { position: absolute; top: 2px; bottom: 2px; border-radius: 3px; background: color-mix(in srgb, var(--pf) 50%, transparent); }
+.hg-seg.is-done { background: var(--pf); }
+.hg-seg.is-overdue { background: var(--danger); }
+.lg-hspan { background: color-mix(in srgb, var(--text-2) 18%, transparent); border: 1px solid color-mix(in srgb, var(--text-2) 55%, transparent); }
+.lg-hdone { background: var(--text-2); }
+.lg-hopen { background: color-mix(in srgb, var(--text-2) 50%, transparent); }
+
+.wip-main, .wip-side { min-width: 0; }
+@media (max-width: 860px) {
+  .wip-body { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 560px) {
+  .wip { padding: 16px; }
+  .wip-item { grid-template-columns: auto minmax(0, 1fr); gap: 8px 10px; }
+  .wip-item::before { display: none; }
+  .wip-item-due { grid-column: 2; justify-items: start; text-align: left; }
+  .hgantt { --label-w: 220px; }
+}

@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Portfolio Hub</title>
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/pm.css">
+  <link rel="stylesheet" href="css/home.css">
+  <link rel="stylesheet" href="css/goals.css">
+</head>
+<body>
+  <div class="page page-wide">
+    <header class="topbar home-topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span class="brand-name">Portfolio Hub</span>
+      </div>
+      <div class="pm-actions">
+        <nav class="view-switch" aria-label="Home views">
+          <a class="view-btn" href="#portfolios" data-view="portfolios">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/></svg>
+            Portfolios
+          </a>
+          <a class="view-btn" href="#gantt" data-view="gantt">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9M8 12h10M6 18h8"/></svg>
+            Gantt chart
+          </a>
+          <a class="view-btn" href="#kanban" data-view="kanban">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="9.5" y="4" width="5" height="10" rx="1.5"/><rect x="16" y="4" width="5" height="13" rx="1.5"/></svg>
+            Kanban
+          </a>
+        </nav>
+        <button class="btn btn-primary" id="new-portfolio-btn" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          New portfolio
+        </button>
+      </div>
+    </header>
+
+    <div class="home-layout">
+    <main>
+      <section class="intro">
+        <p class="eyebrow" id="today"></p>
+        <h1 id="greeting">Welcome back</h1>
+      </section>
+
+      <!-- Next 3 actions from the projects carrying a work-in-progress flag -->
+      <section class="wip" id="wip-banner" aria-labelledby="wip-heading"></section>
+
+      <section class="view" id="view-portfolios" aria-label="Portfolios">
+        <div class="summary" aria-label="Overview">
+          <div class="stat">
+            <span class="stat-value" id="sum-portfolios">0</span>
+            <span class="stat-label">Portfolios</span>
+          </div>
+          <div class="stat">
+            <span class="stat-value" id="sum-projects">0</span>
+            <span class="stat-label">Projects</span>
+          </div>
+          <div class="stat">
+            <span class="stat-value" id="sum-tasks">0</span>
+            <span class="stat-label">Open actions</span>
+          </div>
+        </div>
+        <h2 class="section-title" id="portfolios-heading">Portfolios</h2>
+        <div class="grid" id="portfolio-grid"></div>
+      </section>
+      <section class="view" id="view-gantt" aria-label="Gantt chart of all projects" hidden></section>
+      <section class="view" id="view-kanban" aria-label="Kanban board of all projects" hidden></section>
+    </main>
+
+    <!-- Daily goals and Shortcake the mascot (js/goals.js) -->
+    <aside class="goals-panel" id="goals-panel" aria-label="Daily goals and mascot"></aside>
+    </div>
+  </div>
+
+  <dialog class="modal" id="portfolio-dialog" aria-labelledby="dialog-title">
+    <form id="portfolio-form" method="dialog">
+      <h2 id="dialog-title">New portfolio</h2>
+
+      <label class="field">
+        <span>Name</span>
+        <input name="name" id="field-name" required maxlength="40" autocomplete="off">
+      </label>
+
+      <label class="field">
+        <span>Description</span>
+        <textarea name="description" id="field-description" rows="2" maxlength="120"></textarea>
+      </label>
+
+      <fieldset class="field">
+        <legend>Color</legend>
+        <div class="swatches" id="color-options"></div>
+      </fieldset>
+
+      <fieldset class="field">
+        <legend>Icon</legend>
+        <div class="icon-options" id="icon-options"></div>
+      </fieldset>
+
+      <p class="visually-hidden" id="dialog-status" aria-live="polite"></p>
+
+      <div class="modal-actions">
+        <button class="btn btn-danger" id="delete-btn" type="button" hidden>Delete</button>
+        <span class="spacer"></span>
+        <button class="btn" id="cancel-btn" type="button">Cancel</button>
+        <button class="btn btn-primary" id="save-btn" type="submit">Create</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="js/store.js"></script>
+  <script src="js/finance-config.js"></script>
+  <script src="js/projects-config.js"></script>
+  <script src="js/pm-data.js"></script>
+  <script src="js/wip.js"></script>
+  <script src="js/home.js"></script>
+  <script src="js/home-board.js"></script>
+  <script src="js/goals.js"></script>
+</body>
+</html>

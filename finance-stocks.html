@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Stocks · Portfolio Hub</title>
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/pm.css">
+  <link rel="stylesheet" href="css/finance.css">
+</head>
+<body>
+  <div class="page page-wide">
+    <header class="topbar pm-topbar">
+      <div class="pm-heading">
+        <a class="back-link" href="finance.html">&larr; Finance</a>
+        <h1><span id="pm-title">Stocks</span> <span class="program-badge">Program</span></h1>
+      </div>
+      <div class="pm-actions">
+        <nav class="view-switch" aria-label="Stocks views">
+          <a class="view-btn" href="#projects" data-view="projects">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/></svg>
+            Projects
+          </a>
+          <a class="view-btn" href="#gantt" data-view="gantt">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9M8 12h10M6 18h8"/></svg>
+            Gantt chart
+          </a>
+          <a class="view-btn" href="#kanban" data-view="kanban">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="9.5" y="4" width="5" height="10" rx="1.5"/><rect x="16" y="4" width="5" height="13" rx="1.5"/></svg>
+            Kanban
+          </a>
+        </nav>
+        <button class="btn btn-primary" id="new-project-btn" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          New project
+        </button>
+      </div>
+    </header>
+
+    <!-- Yahoo Finance news + watchlist -->
+    <section class="news pm-extra" id="news" aria-labelledby="news-title"></section>
+
+    <main>
+      <section class="view" id="view-projects" aria-label="Projects"></section>
+      <section class="view" id="view-gantt" aria-label="Gantt chart" hidden></section>
+      <section class="view" id="view-kanban" aria-label="Kanban board" hidden></section>
+    </main>
+  </div>
+
+  <dialog class="modal modal-wide" id="project-dialog" aria-labelledby="project-dialog-title">
+    <form id="project-form" method="dialog">
+      <h2 id="project-dialog-title">New project</h2>
+      <label class="field">
+        <span>Name</span>
+        <input name="name" required maxlength="80" autocomplete="off">
+      </label>
+      <label class="field">
+        <span>Description</span>
+        <textarea name="description" rows="3" maxlength="300"></textarea>
+      </label>
+      <div class="field-row">
+        <label class="field"><span>Status</span><select name="status" id="pf-status"></select></label>
+        <label class="field"><span>Priority</span><select name="priority" id="pf-priority"></select></label>
+        <label class="field"><span>Target date</span><input type="date" name="targetDate"></label>
+      </div>
+      <p class="field-hint" id="pf-hint" aria-live="polite"></p>
+      <div class="modal-actions">
+        <button class="btn btn-danger" id="pf-delete" type="button" hidden>Delete</button>
+        <span class="spacer"></span>
+        <button class="btn" id="pf-cancel" type="button">Cancel</button>
+        <button class="btn btn-primary" id="pf-save" type="submit">Create project</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="drawer" id="drawer" aria-labelledby="drawer-title">
+    <div id="drawer-body"></div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="js/store.js"></script>
+  <script src="js/finance-config.js"></script>
+  <script src="js/projects-config.js"></script>
+  <script>
+    window.PM_CONFIG = Object.assign({}, FINANCE, {
+      title: 'Stocks',
+      program: 'stocks',
+      views: ['projects', 'gantt', 'kanban'],
+    });
+  </script>
+  <script src="js/pm-data.js"></script>
+  <script src="js/wip.js"></script>
+  <script src="js/pm-dashboard.js"></script>
+  <script src="js/pm-gantt.js"></script>
+  <script src="js/pm-kanban.js"></script>
+  <script src="js/pm-app.js"></script>
+  <script src="js/stocks-news.js"></script>
+</body>
+</html>
