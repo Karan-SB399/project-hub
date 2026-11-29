@@ -100,9 +100,65 @@
         ${chip('data-filter-pf="all" data-key="f-all"', filter.pf === 'all', 'All portfolios', all.length)}
         ${pfChips}
       </div>
-      <button type="button" class="chip chip-wip" data-filter-wip data-key="f-wip" aria-pressed="${filter.wip}">${W.ICON}WIP only <span class="count">${flaggedCount}</span></button>
+      <div class="hb-filter-end">
+        <button type="button" class="chip chip-wip" data-filter-wip data-key="f-wip" aria-pressed="${filter.wip}">${W.ICON}WIP only <span class="count">${flaggedCount}</span></button>
+        ${fsBtnHtml()}
+      </div>
     </div>`;
   }
+
+  /* ---------- Full screen (Gantt and Kanban) ---------- */
+
+  // Uses the browser's full screen mode; where that isn't allowed, the view fills the window instead.
+  const FS_ENTER = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
+  const FS_EXIT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>';
+  let windowFull = null; // view filling the window (fallback)
+  const viewRoot = () => document.getElementById('view-' + currentView());
+  const fullView = () => document.fullscreenElement || windowFull;
+  const isFull = () => !!fullView() && fullView() === viewRoot();
+
+  function fsBtnHtml() {
+    const on = isFull();
+    return `<button type="button" class="btn btn-small fs-btn" data-fs data-key="fs" aria-pressed="${on}"
+      title="${on ? 'Exit full screen (Esc)' : 'Full screen'}">${on ? FS_EXIT : FS_ENTER}${on ? 'Exit full screen' : 'Full screen'}</button>`;
+  }
+
+  function setWindowFull(el) {
+    if (windowFull) windowFull.classList.remove('is-fullscreen');
+    windowFull = el;
+    if (el) el.classList.add('is-fullscreen');
+    document.documentElement.classList.toggle('has-fullscreen-view', !!el);
+    renderView();
+  }
+
+  function toggleFull() {
+    if (isFull()) {
+      if (windowFull) setWindowFull(null);
+      else document.exitFullscreen().catch(() => {});
+      return;
+    }
+    const el = viewRoot();
+    if (el.requestFullscreen && document.fullscreenEnabled) el.requestFullscreen().catch(() => setWindowFull(el));
+    else setWindowFull(el);
+  }
+
+  function exitFull() {
+    if (windowFull) setWindowFull(null);
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  }
+
+  document.addEventListener('fullscreenchange', () => {
+    renderView();
+    const btn = fullView() ? fullView().querySelector('[data-fs]') : viewRoot().querySelector('[data-fs]');
+    if (btn) btn.focus();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && windowFull && !document.querySelector('dialog[open]')) {
+      setWindowFull(null);
+      const btn = viewRoot().querySelector('[data-fs]');
+      if (btn) btn.focus();
+    }
+  });
 
   function flagBtnHtml(it, prefix) {
     const on = W.isFlagged(it.p);
@@ -125,7 +181,7 @@
 
   function toast(message, action) {
     // An open modal makes the rest of the page inert, so the toast goes inside it.
-    const host = document.querySelector('dialog[open]') || document.body;
+    const host = document.querySelector('dialog[open]') || document.fullscreenElement || document.body;
     if (toastEl.parentNode !== host) host.appendChild(toastEl);
     toastEl.innerHTML = `<span>${esc(message)}</span>` +
       (action ? `<button class="toast-btn" type="button">${esc(action.label)}</button>` : '');
@@ -175,12 +231,37 @@
   const banner = document.getElementById('wip-banner');
   let historyOpen = false;
 
+  // The 3 earliest deadlines across open actions on flagged projects and the action log
+  // (js/action-log.js). On the same day, project actions come first.
   function nextActions() {
-    return W.flagged(portfolios)
-      .flatMap(({ portfolio: pf, project: p }) => p.actions.filter((a) => !a.done).map((a) => ({ pf, p, a })))
-      .sort((x, y) => x.a.end.localeCompare(y.a.end) || x.a.start.localeCompare(y.a.start) ||
-        x.p.wip.slot - y.p.wip.slot)
+    const project = W.flagged(portfolios)
+      .flatMap(({ portfolio: pf, project: p }) => p.actions.filter((a) => !a.done)
+        .map((a) => ({ kind: 'project', due: a.end, start: a.start, rank: p.wip.slot, pf, p, a })));
+    const log = (window.ActionLog ? window.ActionLog.open() : [])
+      .map((item) => ({ kind: 'log', due: item.due, start: item.due, rank: W.MAX + 1, item }));
+    return project.concat(log)
+      .sort((x, y) => x.due.localeCompare(y.due) || x.rank - y.rank || x.start.localeCompare(y.start))
       .slice(0, 3);
+  }
+
+  function logItemHtml({ item }, t) {
+    const due = data.dueLabel(item.due);
+    return `<li class="wip-item is-log${item.due < t ? ' is-overdue' : ''}">
+      <input type="checkbox" class="check" data-log-next="${esc(item.id)}" data-key="${esc(`wl-${item.id}`)}"
+        aria-label="Mark ${esc(item.title)} done">
+      <div class="wip-item-main">
+        <span class="wip-item-title">${esc(item.title)}</span>
+        <span class="wip-item-meta">
+          <span class="log-src"><i class="pf-dot" aria-hidden="true"></i>Action log</span>
+          ${item.description ? `<span class="wip-item-desc">${esc(item.description)}</span>` : ''}
+          <span class="mono">${esc(item.id)}</span>
+        </span>
+      </div>
+      <div class="wip-item-due">
+        <span class="due ${due.tone}">${due.text}</span>
+        <span class="muted">${D.fmtDate(item.due, true)}</span>
+      </div>
+    </li>`;
   }
 
   function bannerHtml() {
@@ -189,15 +270,17 @@
     const t = D.today();
 
     let main;
-    if (!flags.length) {
+    if (!next.length && !flags.length) {
       main = `<div class="wip-empty">
-        <p>Flag up to ${W.MAX} projects as work in progress and their next ${W.MAX} actions show up here, earliest deadline first.</p>
+        <p>Flag up to ${W.MAX} projects as work in progress and their next ${W.MAX} actions show up here, earliest deadline first, together with your action log.</p>
         <p class="muted">Use the ${W.ICON} flag on any project in the <a href="#kanban">Kanban</a> or <a href="#gantt">Gantt chart</a>, or in a project's panel.</p>
       </div>`;
     } else if (!next.length) {
       main = `<div class="wip-empty"><p>Your flagged projects have no open actions. Add the next steps to them, or remove a flag.</p></div>`;
     } else {
-      main = `<ol class="wip-next">${next.map(({ pf, p, a }) => {
+      main = `<ol class="wip-next">${next.map((n) => {
+        if (n.kind === 'log') return logItemHtml(n, t);
+        const { pf, p, a } = n;
         const due = data.dueLabel(a.end);
         const overdue = a.end < t;
         return `<li class="wip-item${overdue ? ' is-overdue' : ''}" style="--pf:${safeColor(pf.color)}">
@@ -275,6 +358,13 @@
   }, true);
 
   banner.addEventListener('change', (e) => {
+    const logCb = e.target.closest('[data-log-next]');
+    if (logCb && window.ActionLog) {
+      const id = logCb.dataset.logNext;
+      const it = window.ActionLog.setDone(id, true);
+      if (it) toast(`Done: ${it.title}`, { label: 'Undo', run: () => window.ActionLog.setDone(id, false) });
+      return;
+    }
     const cb = e.target.closest('[data-done]');
     if (!cb) return;
     const [pfId, pid, aid] = cb.dataset.done.split('|');
@@ -637,7 +727,8 @@
     }
     const pfChip = e.target.closest('[data-filter-pf]');
     if (pfChip) { filter.pf = pfChip.dataset.filterPf; renderView(); return; }
-    if (e.target.closest('[data-filter-wip]')) { filter.wip = !filter.wip; renderView(); }
+    if (e.target.closest('[data-filter-wip]')) { filter.wip = !filter.wip; renderView(); return; }
+    if (e.target.closest('[data-fs]')) toggleFull();
   });
 
   /* ---------- Views ---------- */
@@ -655,6 +746,7 @@
   }
 
   function showView() {
+    if (fullView()) exitFull(); // the view switch isn't visible in full screen
     const v = currentView();
     VIEWS.forEach((k) => { document.getElementById('view-' + k).hidden = k !== v; });
     document.querySelectorAll('[data-view]').forEach((a) => {
@@ -671,8 +763,10 @@
     renderView();
   }
 
+  Hub.toast = toast; // shared with the action log
   window.addEventListener('hashchange', showView);
   window.addEventListener('hub:changed', render);
+  window.addEventListener('hub:actions-changed', renderBanner);
   window.addEventListener('storage', (e) => { if (e.key === Hub.STORAGE_KEY) render(); });
   window.addEventListener('pageshow', (e) => { if (e.persisted) render(); });
 

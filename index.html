@@ -31,6 +31,10 @@
             Kanban
           </a>
         </nav>
+        <button class="btn" id="backup-btn" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19h14"/></svg>
+          Backup
+        </button>
         <button class="btn btn-primary" id="new-portfolio-btn" type="button">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
           New portfolio
@@ -39,6 +43,9 @@
     </header>
 
     <div class="home-layout">
+    <!-- Day-to-day actions outside projects (js/action-log.js) -->
+    <aside class="log-panel" id="action-log" aria-label="Action log"></aside>
+
     <main>
       <section class="intro">
         <p class="eyebrow" id="today"></p>
@@ -118,7 +125,9 @@
   <script src="js/pm-data.js"></script>
   <script src="js/wip.js"></script>
   <script src="js/home.js"></script>
+  <script src="js/action-log.js"></script>
   <script src="js/home-board.js"></script>
   <script src="js/goals.js"></script>
+  <script src="js/backup.js"></script>
 </body>
 </html>

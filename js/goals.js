@@ -10,9 +10,15 @@
  *   - The fuller the shield, the more powers Shortcake gains: flying, glowing eyes, electric charge,
  *     then godly armour.
  *
+ *   - The history calendar can change past days: ticking a goal there gives +3 HP and cancels that
+ *     day's -5 miss. Each day's points can also be edited; the difference is kept as that day's
+ *     adjustment and applied to Shortcake straight away.
+ *
  * Saved separately from portfolios, under localStorage 'hub.goals.v1':
- *   { goals: [{ id, title, createdAt }], log: { 'YYYY-MM-DD': { goalId: hpGained } },
- *     health, shield, settledThrough: 'YYYY-MM-DD', history: [{ date, done, missed, change }] }
+ *   { goals: [{ id, title, createdAt, removedAt? }], log: { 'YYYY-MM-DD': { goalId: hpGained } },
+ *     adjust: { 'YYYY-MM-DD': hp }, health, shield, settledThrough: 'YYYY-MM-DD',
+ *     history: [{ date, done, missed, change }] }
+ * Removed goals are kept (with removedAt) so past days still show them, and their IDs are never reused.
  */
 (() => {
   'use strict';
@@ -20,6 +26,8 @@
   const MAX = 100;
   const DONE_HP = 3;
   const MISSED_HP = -5;
+  const KEEP_DAYS = 371; // how long the daily log is kept (53 weeks)
+  const WEEKS_BACK = 52; // how far back the history calendar goes
   const esc = window.Hub.escapeHtml;
   const root = document.getElementById('goals-panel');
   if (!root) return;
@@ -40,9 +48,11 @@
     return {
       goals: ['Meditate', 'Workout', 'Lumosity'].map((title, i) => ({ id: 'g' + (i + 1), title, createdAt: t })),
       log: {},
+      adjust: {},
       health: MAX,
       shield: 0,
       settledThrough: addDays(t, -1),
+      trackedFrom: t,
       history: [],
     };
   }
@@ -52,10 +62,18 @@
       const s = JSON.parse(localStorage.getItem(KEY) || 'null');
       if (s && Array.isArray(s.goals)) {
         s.log = s.log && typeof s.log === 'object' ? s.log : {};
+        s.adjust = s.adjust && typeof s.adjust === 'object' ? s.adjust : {};
         s.health = clamp(Number(s.health), 0, MAX);
         s.shield = clamp(Number(s.shield), 0, MAX);
         if (!isISO(s.settledThrough)) s.settledThrough = addDays(today(), -1);
         s.history = Array.isArray(s.history) ? s.history : [];
+        if (!isISO(s.trackedFrom)) {
+          // Saved before the history calendar existed: only the last 30 days of the log were kept,
+          // so earlier days can't be shown or edited reliably.
+          const created = s.goals.map((g) => g && g.createdAt).filter(isISO).sort()[0] || today();
+          const kept = addDays(today(), -30);
+          s.trackedFrom = created > kept ? created : kept;
+        }
         return s;
       }
     } catch (e) { /* fall through to a fresh start */ }
@@ -88,27 +106,97 @@
     return -(fromShield + fromHealth);
   }
 
+  /* ---------- Days ---------- */
+
+  // A goal counts on a day from the day it was added until the day it was removed.
+  const isActive = (g, d) => (!g.createdAt || g.createdAt <= d) && (!g.removedAt || d < g.removedAt);
+  const activeGoals = () => state.goals.filter((g) => !g.removedAt);
+
+  function dayStats(d) {
+    const log = state.log[d] || {};
+    return {
+      done: Object.keys(log).length,
+      missed: state.goals.filter((g) => isActive(g, d) && !(g.id in log)).length,
+      gained: Object.values(log).reduce((a, b) => a + (Number(b) || 0), 0),
+      adjust: Number(state.adjust[d]) || 0,
+    };
+  }
+
+  // The HP a day has given Shortcake. Misses only count once the day is over.
+  function dayTotal(d) {
+    const s = dayStats(d);
+    return s.gained + s.adjust + (d < today() ? s.missed * MISSED_HP : 0);
+  }
+
+  function recordDay(d) {
+    const s = dayStats(d);
+    const entry = { date: d, done: s.done, missed: s.missed, change: dayTotal(d) };
+    const i = state.history.findIndex((h) => h.date === d);
+    if (i >= 0) state.history[i] = entry;
+    else state.history.push(entry);
+    state.history.sort((a, b) => a.date.localeCompare(b.date));
+  }
+
+  function prune() {
+    const cutoff = addDays(today(), -KEEP_DAYS);
+    state.history = state.history.filter((h) => h.date >= cutoff);
+    [state.log, state.adjust].forEach((o) => Object.keys(o).forEach((d) => { if (d < cutoff) delete o[d]; }));
+  }
+
   // Apply the -5 HP for each goal missed on every finished day not yet counted.
   function settle() {
     const t = today();
     let total = 0;
     let changed = false;
     for (let d = addDays(state.settledThrough, 1); d < t; d = addDays(d, 1)) {
-      const doneIds = Object.keys(state.log[d] || {});
-      const due = state.goals.filter((g) => !g.createdAt || g.createdAt <= d);
-      const missed = due.filter((g) => !doneIds.includes(g.id)).length;
-      const gained = Object.values(state.log[d] || {}).reduce((a, b) => a + (Number(b) || 0), 0);
-      const lost = applyHP(missed * MISSED_HP);
+      const s = dayStats(d);
+      const lost = applyHP(s.missed * MISSED_HP);
       total += lost;
-      state.history.push({ date: d, done: due.length - missed, missed, change: gained + lost });
+      state.history.push({ date: d, done: s.done, missed: s.missed, change: s.gained + s.adjust + lost });
       state.settledThrough = d;
       changed = true;
     }
     if (!changed) return 0;
-    state.history = state.history.slice(-30);
-    Object.keys(state.log).forEach((d) => { if (d < addDays(t, -30)) delete state.log[d]; });
+    prune();
     save();
     return total;
+  }
+
+  // Change a day (today or a past day) and apply the difference in its HP to Shortcake.
+  function editDay(d, fn) {
+    settle(); // count any day that just ended first, so its misses are never applied twice
+    const before = dayTotal(d);
+    fn();
+    const n = applyHP(dayTotal(d) - before);
+    if (d < today()) recordDay(d);
+    return n;
+  }
+
+  // Tick or untick a goal on a day. Returns the HP change applied.
+  function setDone(d, id, on) {
+    const t = today();
+    if (d > t || d < oldestDay()) return 0;
+    const log = state.log[d] || (state.log[d] = {});
+    if (on === (id in log)) return 0;
+    let n;
+    if (d === t) {
+      // Today: +3 straight away (less at the limits); unticking takes back exactly what was given.
+      if (on) { n = applyHP(DONE_HP); log[id] = n; } else { n = applyHP(-(Number(log[id]) || 0)); delete log[id]; }
+    } else {
+      n = editDay(d, () => { if (on) log[id] = DONE_HP; else delete log[id]; });
+    }
+    if (!Object.keys(log).length) delete state.log[d];
+    return n;
+  }
+
+  // Set a day's total points; the difference is kept as that day's adjustment.
+  function setPoints(d, value) {
+    if (d > today() || d < oldestDay()) return 0;
+    return editDay(d, () => {
+      const adj = (Number(state.adjust[d]) || 0) + (value - dayTotal(d));
+      if (adj) state.adjust[d] = adj;
+      else delete state.adjust[d];
+    });
   }
 
   /* ---------- Mascot ---------- */
@@ -296,9 +384,10 @@
   function goalsHtml() {
     const t = today();
     const doneToday = state.log[t] || {};
-    const done = state.goals.filter((g) => g.id in doneToday).length;
+    const goals = activeGoals();
+    const done = goals.filter((g) => g.id in doneToday).length;
     const date = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
-    const items = state.goals.map((g) => {
+    const items = goals.map((g) => {
       const isDone = g.id in doneToday;
       const confirming = confirmRemove === g.id;
       return `<li class="goal${isDone ? ' is-done' : ''}">
@@ -317,9 +406,13 @@
           <h2 id="goals-title">Daily goals</h2>
           <p class="goals-date">${esc(date)}</p>
         </div>
-        <span class="goals-count${state.goals.length && done === state.goals.length ? ' is-all' : ''}">${done}/${state.goals.length}</span>
+        <div class="goals-head-side">
+          <span class="goals-count${goals.length && done === goals.length ? ' is-all' : ''}">${done}/${goals.length}</span>
+          <button class="icon-btn goals-cal-btn" type="button" data-open-cal data-key="goal-cal"
+            aria-label="Goal history: see and edit past days" title="Goal history">${CAL_ICON}</button>
+        </div>
       </div>
-      ${state.goals.length ? `<ul class="goals-list">${items}</ul>` : '<p class="muted goals-empty">No goals yet. Add one below.</p>'}
+      ${goals.length ? `<ul class="goals-list">${items}</ul>` : '<p class="muted goals-empty">No goals yet. Add one below.</p>'}
       <form class="goal-add" id="goal-add" autocomplete="off">
         <input class="text-input" name="title" maxlength="40" placeholder="Add a daily goal…" aria-label="New daily goal" data-key="goal-new" required>
         <button class="btn btn-small" type="submit" data-key="goal-add">Add</button>
@@ -409,10 +502,199 @@
       `${float.textContent}. Shortcake has ${state.health} health${state.shield ? ` and ${state.shield} shield` : ''}.`;
   }
 
+  /* ---------- History calendar ---------- */
+
+  const CAL_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>';
+  const CLOSE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+  let cal = null;
+  let weekOffset = 0; // 0 = the 7 days ending today, 1 = the 7 days before that, and so on
+
+  const parseISO = (s) => {
+    const [y, m, d] = s.split('-').map(Number);
+    return new Date(y, m - 1, d);
+  };
+  const fmtDay = (d, opts) => parseISO(d).toLocaleDateString(undefined, opts);
+  const longDay = (d) => fmtDay(d, { weekday: 'long', month: 'short', day: 'numeric' });
+  const fmtHP = (n) => (n === 0 ? 'Shortcake’s HP is unchanged' : `${n > 0 ? '+' : '−'}${Math.abs(n)} HP`);
+  // The earliest day the calendar can change: a year back, and never before goals were tracked.
+  const oldestDay = () => {
+    const yearBack = addDays(today(), -(7 * WEEKS_BACK + 6));
+    return state.trackedFrom > yearBack ? state.trackedFrom : yearBack;
+  };
+  const canGoBack = () => weekOffset < WEEKS_BACK && weekDays()[0] > oldestDay();
+
+  function weekDays() {
+    const end = addDays(today(), -7 * weekOffset);
+    return Array.from({ length: 7 }, (_, i) => addDays(end, i - 6));
+  }
+
+  function weekRange(days) {
+    return `${fmtDay(days[0], { month: 'short', day: 'numeric' })} – ${fmtDay(days[6], { month: 'short', day: 'numeric', year: 'numeric' })}`;
+  }
+
+  // Goals to show for these days: any goal that counted, or was ticked, on one of them.
+  function calRows(days) {
+    const ticked = (id, d) => !!(state.log[d] && id in state.log[d]);
+    const rows = state.goals
+      .filter((g) => days.some((d) => isActive(g, d) || ticked(g.id, d)))
+      .map((g) => ({ id: g.id, title: g.title, removed: !!g.removedAt, g }));
+    // Entries left by goals deleted before removed goals were kept.
+    const known = new Set(state.goals.map((g) => g.id));
+    const orphans = new Set();
+    days.forEach((d) => Object.keys(state.log[d] || {}).forEach((id) => { if (!known.has(id)) orphans.add(id); }));
+    return rows.concat([...orphans].map((id) => ({ id, title: 'Removed goal', removed: true, g: null })));
+  }
+
+  function calHtml() {
+    const t = today();
+    const days = weekDays();
+    const min = oldestDay();
+    const range = weekRange(days);
+    const rows = calRows(days);
+
+    const head = days.map((d) => `<th scope="col"${d === t ? ' class="is-today"' : ''}>
+        <span class="gcal-wd">${d === t ? 'Today' : fmtDay(d, { weekday: 'short' })}</span>
+        <span class="gcal-dn">${parseISO(d).getDate()}</span></th>`).join('');
+
+    const body = rows.map((r) => `<tr${r.removed ? ' class="is-removed"' : ''}>
+        <th scope="row"><span class="gcal-goal">${esc(r.title)}</span>${r.removed ? '<span class="gcal-tag">Removed</span>' : ''}</th>
+        ${days.map((d) => {
+          const done = !!(state.log[d] && r.id in state.log[d]);
+          const counts = r.g ? isActive(r.g, d) : false;
+          // Goals deleted in older versions can be unticked but not ticked again.
+          const locked = d < min || (!r.g && !done);
+          const note = d < min ? 'Before your goal history starts.'
+            : !counts && !done
+              ? (r.g && r.g.createdAt > d ? 'Not added yet on this day. Tick it to count it as done.' : 'Not a goal on this day.')
+              : '';
+          const cls = [d === t ? 'is-today' : '', note ? 'is-off' : ''].filter(Boolean).join(' ');
+          return `<td${cls ? ` class="${cls}"` : ''}${note ? ` title="${esc(note)}"` : ''}>
+            <input type="checkbox" class="check" data-cal-day="${d}" data-cal-goal="${esc(r.id)}" data-key="cal-${esc(r.id)}-${d}"
+              aria-label="${esc(r.title)}, ${esc(longDay(d))}"${done ? ' checked' : ''}${locked ? ' disabled' : ''}></td>`;
+        }).join('')}
+      </tr>`).join('');
+
+    const points = days.map((d) => {
+      if (d < min) {
+        return `<td title="Before your goal history starts."><input class="gcal-points" type="text" value="–" disabled
+          aria-label="HP for ${esc(longDay(d))}: before your goal history starts"></td>`;
+      }
+      const v = dayTotal(d);
+      return `<td${d === t ? ' class="is-today"' : ''}>
+        <input class="gcal-points${v > 0 ? ' up' : v < 0 ? ' down' : ''}" type="number" step="1" min="-999" max="999"
+          inputmode="numeric" value="${v}" data-points="${d}" data-key="pts-${d}"
+          aria-label="HP for ${esc(longDay(d))}"></td>`;
+    }).join('');
+
+    return `<div class="gcal-top">
+        <h2 id="gcal-title">Goal history</h2>
+        <button class="icon-btn" type="button" data-cal-close data-key="cal-close" aria-label="Close">${CLOSE_ICON}</button>
+      </div>
+      <div class="gcal-nav">
+        <button class="btn btn-small" type="button" data-week="prev" data-key="cal-prev"${canGoBack() ? '' : ' disabled'}>‹ Previous week</button>
+        <span class="gcal-range">${range}</span>
+        <button class="btn btn-small" type="button" data-week="next" data-key="cal-next"${weekOffset === 0 ? ' disabled' : ''}>Next week ›</button>
+      </div>
+      ${rows.length ? `<div class="gcal-scroll">
+        <table class="gcal-table">
+          <caption class="visually-hidden">Goals done each day, ${range}</caption>
+          <thead><tr><td></td>${head}</tr></thead>
+          <tbody>${body}</tbody>
+          <tfoot><tr><th scope="row">Points <span class="gcal-unit">HP</span></th>${points}</tr></tfoot>
+        </table>
+      </div>` : '<p class="muted gcal-empty">No goals in this week.</p>'}
+      <p class="gcal-note">Tick a past day to count a goal as done: +${DONE_HP} HP, and that day’s −${-MISSED_HP} miss is cancelled.
+        Change a day’s points to give a bonus or penalty. Today’s misses are counted at the end of the day.</p>`;
+  }
+
+  function renderCal() {
+    if (!cal || !cal.open) return;
+    const body = cal.querySelector('#gcal-body');
+    const active = document.activeElement;
+    const key = active && body.contains(active) ? active.getAttribute('data-key') : null;
+    const oldScroll = body.querySelector('.gcal-scroll');
+    const scrollLeft = oldScroll ? oldScroll.scrollLeft : 0;
+    body.innerHTML = calHtml();
+    const sc = body.querySelector('.gcal-scroll');
+    if (sc) sc.scrollLeft = scrollLeft;
+    if (!key) return;
+    let el = body.querySelector(`[data-key="${CSS.escape(key)}"]`);
+    // A week button that just became disabled can't keep focus: move to the other one.
+    if (!el || el.disabled) el = body.querySelector('[data-week]:not(:disabled)') || body.querySelector('[data-cal-close]');
+    el.focus();
+  }
+
+  function buildCal() {
+    cal = document.createElement('dialog');
+    cal.className = 'modal gcal-dialog';
+    cal.id = 'goals-cal';
+    cal.setAttribute('aria-labelledby', 'gcal-title');
+    cal.innerHTML = '<div class="gcal" id="gcal-body"></div><p class="visually-hidden" aria-live="polite" id="gcal-status"></p>';
+    document.body.appendChild(cal);
+    const announce = (msg) => { cal.querySelector('#gcal-status').textContent = msg; };
+
+    cal.addEventListener('click', (e) => {
+      if (e.target.closest('[data-cal-close]')) { cal.close(); return; }
+      const nav = e.target.closest('[data-week]');
+      if (!nav) return;
+      if (nav.dataset.week === 'prev' && !canGoBack()) return;
+      weekOffset = Math.max(0, weekOffset + (nav.dataset.week === 'prev' ? 1 : -1));
+      renderCal();
+      announce(`Showing ${weekRange(weekDays())}`);
+    });
+
+    cal.addEventListener('change', (e) => {
+      const el = e.target;
+      if (el.dataset.calDay) {
+        const d = el.dataset.calDay;
+        const id = el.dataset.calGoal;
+        const g = state.goals.find((x) => x.id === id);
+        const n = setDone(d, id, el.checked);
+        lastDelta = { n };
+        save();
+        render();
+        renderCal();
+        announce(`${g ? g.title : 'Goal'} ${el.checked ? 'done' : 'not done'} on ${longDay(d)}. ${fmtHP(n)}.`);
+      } else if (el.dataset.points) {
+        const d = el.dataset.points;
+        const v = Math.round(Number(el.value));
+        if (el.value.trim() === '' || !Number.isFinite(v)) { el.value = dayTotal(d); return; }
+        const n = setPoints(d, Math.max(-999, Math.min(999, v)));
+        lastDelta = { n };
+        save();
+        render();
+        // After Tab has moved focus on, so the re-render doesn't pull focus back into this field.
+        setTimeout(renderCal, 0);
+        announce(`Points for ${longDay(d)} set to ${dayTotal(d)}. ${fmtHP(n)}.`);
+      }
+    });
+
+    let downOnBackdrop = false;
+    cal.addEventListener('pointerdown', (e) => { downOnBackdrop = e.target === cal; });
+    cal.addEventListener('click', (e) => {
+      if (downOnBackdrop && e.target === cal) cal.close();
+      downOnBackdrop = false;
+    });
+    cal.addEventListener('close', () => {
+      const btn = root.querySelector('[data-key="goal-cal"]');
+      if (btn) btn.focus();
+    });
+  }
+
+  function openCal() {
+    if (!cal) buildCal();
+    weekOffset = 0;
+    cal.querySelector('#gcal-status').textContent = '';
+    cal.showModal();
+    renderCal();
+    cal.querySelector('[data-cal-close]').focus();
+  }
+
   function change(n) {
     lastDelta = { n };
     save();
     render();
+    renderCal();
   }
 
   /* ---------- Events ---------- */
@@ -420,31 +702,26 @@
   root.addEventListener('change', (e) => {
     const id = e.target.dataset.goal;
     if (!id) return;
-    const t = today();
-    state.log[t] = state.log[t] || {};
-    let n;
-    if (e.target.checked) {
-      n = applyHP(DONE_HP);
-      state.log[t][id] = n;
-    } else {
-      n = applyHP(-(Number(state.log[t][id]) || 0));
-      delete state.log[t][id];
-    }
-    change(n);
+    change(setDone(today(), id, e.target.checked));
   });
 
   root.addEventListener('click', (e) => {
     const hp = e.target.closest('[data-hp]');
     if (hp) { change(applyHP(Number(hp.dataset.hp))); return; }
 
+    if (e.target.closest('[data-open-cal]')) { confirmRemove = null; openCal(); return; }
+
     const rm = e.target.closest('[data-remove-goal]');
     if (rm) {
       const id = rm.dataset.removeGoal;
       if (confirmRemove !== id) { confirmRemove = id; render(); return; }
       confirmRemove = null;
-      state.goals = state.goals.filter((g) => g.id !== id); // HP already earned today is kept
+      // Kept with a removal date so past days still show it. HP already earned today is kept.
+      const g = state.goals.find((x) => x.id === id);
+      if (g) g.removedAt = today();
       save();
       render();
+      renderCal();
       const next = root.querySelector('.goals-list .check') || root.querySelector('[data-key="goal-new"]');
       next.focus();
       return;
@@ -458,11 +735,14 @@
     const input = e.target.title;
     const title = input.value.trim();
     if (!title) { input.value = ''; input.reportValidity(); return; }
-    const n = state.goals.reduce((m, g) => Math.max(m, Number(String(g.id).slice(1)) || 0), 0) + 1;
+    // Never reuse an ID: removed goals and old log entries may still refer to it.
+    const ids = state.goals.map((g) => g.id).concat(...Object.values(state.log).map((l) => Object.keys(l)));
+    const n = ids.reduce((m, id) => Math.max(m, Number(String(id).slice(1)) || 0), 0) + 1;
     state.goals.push({ id: 'g' + n, title, createdAt: today() });
     input.value = '';
     save();
     render();
+    renderCal();
   });
 
   root.addEventListener('animationend', (e) => {
@@ -472,7 +752,7 @@
 
   // Other tabs, the Back button, and midnight.
   window.addEventListener('storage', (e) => {
-    if (e.key === KEY) { state = load(); render(); }
+    if (e.key === KEY) { state = load(); render(); renderCal(); }
   });
   window.addEventListener('pageshow', (e) => {
     if (e.persisted) { state = load(); tick(); }
@@ -483,11 +763,12 @@
     if (lost) lastDelta = { n: lost };
     day = today();
     render();
+    renderCal();
   }
   setInterval(() => { if (today() !== day) tick(); }, 60 * 1000);
 
   tick();
   try { if (!localStorage.getItem(KEY)) save(); } catch (e) { /* storage unavailable */ }
 
-  window.Goals = { state: () => state, settle, applyHP, mascotSvg, render, KEY }; // for testing
+  window.Goals = { state: () => state, settle, applyHP, setDone, setPoints, dayTotal, mascotSvg, render, KEY }; // for testing
 })();

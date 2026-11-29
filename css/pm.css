@@ -508,3 +508,60 @@
 .wip-toggle .flag-icon { width: 14px; height: 14px; }
 .wip-toggle:hover { color: var(--wip); border-color: color-mix(in srgb, var(--wip) 50%, var(--border)); }
 .wip-toggle.is-on { background: var(--wip-bg); color: var(--wip); border-color: color-mix(in srgb, var(--wip) 45%, transparent); }
+
+/* ---------- Next up list (home page WIP banner and project pages) ---------- */
+.pf-dot { display: inline-block; flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--pf); }
+.wip {
+  margin-bottom: 28px; padding: 18px 22px 20px;
+  background: var(--surface); border: 1px solid var(--border); border-top: 4px solid var(--wip);
+  border-radius: var(--radius); box-shadow: var(--shadow);
+}
+.wip-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; margin-bottom: 14px; }
+.wip-head h2 { display: flex; align-items: center; gap: 8px; font-size: 18px; letter-spacing: -.01em; }
+.wip-head h2 .flag-icon { width: 18px; height: 18px; color: var(--wip); }
+.wip-head h2:focus { outline: none; }
+.wip-head h2:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; border-radius: 4px; }
+.wip-count { font-size: 13px; color: var(--text-2); }
+.wip-body { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(260px, 1fr); gap: 20px; align-items: start; }
+
+.wip-next { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; counter-reset: wip; }
+.wip-item {
+  counter-increment: wip;
+  display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: 12px;
+  padding: 10px 14px; background: var(--bg);
+  border: 1px solid var(--border); border-left: 4px solid var(--pf); border-radius: 12px;
+}
+.wip-item::before { content: counter(wip); min-width: 1ch; font-size: 13px; font-weight: 700; color: var(--text-2); }
+.wip-item.is-overdue {
+  border-top-color: color-mix(in srgb, var(--danger) 40%, var(--border));
+  border-right-color: color-mix(in srgb, var(--danger) 40%, var(--border));
+  border-bottom-color: color-mix(in srgb, var(--danger) 40%, var(--border));
+}
+.wip-item-main { display: grid; gap: 2px; min-width: 0; }
+.wip-item-title { font-weight: 600; overflow-wrap: anywhere; }
+.wip-item-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; font-size: 13px; color: var(--text-2); }
+.wip-item-meta > span { display: inline-flex; align-items: center; gap: 5px; }
+.wip-item-meta a { color: var(--text); font-weight: 550; text-decoration: none; }
+.wip-item-meta a:hover { text-decoration: underline; }
+.wip-item-due { display: grid; justify-items: end; gap: 1px; font-size: 13px; text-align: right; white-space: nowrap; }
+.wip-empty { display: grid; gap: 6px; padding: 14px 16px; border: 1.5px dashed var(--border); border-radius: 12px; }
+.wip-empty .flag-icon { vertical-align: -2px; color: var(--wip); }
+.wip-main, .wip-side { min-width: 0; }
+@media (max-width: 860px) {
+  .wip-body { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 560px) {
+  .wip { padding: 16px; }
+  .wip-item { grid-template-columns: auto minmax(0, 1fr); gap: 8px 10px; }
+  .wip-item::before { display: none; }
+  .wip-item-due { grid-column: 2; justify-items: start; text-align: left; }
+}
+
+/* Project pages: Next up across this portfolio's projects, coloured by project status */
+.pm-next { border-top-color: var(--st-in-progress); }
+.pm-next .wip-item { --pf: var(--st); }
+.wip-item-meta .link-btn {
+  padding: 0; border: 0; background: none; font: inherit; color: var(--text); font-weight: 550; cursor: pointer;
+}
+.wip-item-meta .link-btn:hover { text-decoration: underline; }
+.wip-item-meta .link-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 3px; }
